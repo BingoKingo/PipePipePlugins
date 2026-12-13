@@ -13,17 +13,35 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: PipePipePlugins
+      - uses: actions/checkout@v4
+        with:
+          repository: InfinityLoop1308/PipePipeExtractor
+          ref: main
+          path: PipePipeExtractor
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: PipePipePlugins
       - name: Install Android build tools
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0" "platforms;android-36"
-      # Only checks that the plugin builds, dexes and produces a valid index; the key is thrown away.
       - name: Build and index with a throwaway key
+        working-directory: PipePipePlugins
         run: |
-          ./gradlew :tools:genKey -PpluginSigningKey="$RUNNER_TEMP/ci.key"
-          ./gradlew :tools:index -PpluginSigningKey="$RUNNER_TEMP/ci.key"
+          ./gradlew assembleRepo
+          mkdir -p build/repo
+          if compgen -G 'build/repo/*.ppp' > /dev/null; then
+            ./gradlew :tools:genKey -PpluginSigningKey="$RUNNER_TEMP/ci.key"
+            ./gradlew :tools:index -PpluginSigningKey="$RUNNER_TEMP/ci.key"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: repo-unsigned-preview
+          path: PipePipePlugins/build/repo
+          retention-days: 7
