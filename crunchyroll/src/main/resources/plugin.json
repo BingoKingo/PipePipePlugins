@@ -1,0 +1,24 @@
+{
+  "pluginId": "org.pipepipe.plugins.crunchyroll",
+  "name": "Crunchyroll",
+  "versionCode": 1,
+  "versionName": "0.0.1",
+  "apiVersion": "1.0",
+  "author": "BingoKingo",
+  "entryClass": "org.pipepipe.plugins.crunchyroll.CrunchyrollPlugin",
+  "icon": "icon.png",
+  "theme": {
+    "light": "#F47521",
+    "dark": "#B34A08"
+  },
+  "settings": [
+    {
+      "key": "locale",
+      "type": "string",
+      "title": "显示语言",
+      "default": "en-US"
+    }
+  ],
+  "issueUrl": "https://github.com/BingoKingo/PipePipePlugins/issues",
+  "description": "Crunchyroll anime series, seasons and episodes."
+}

@@ -1,0 +1,24 @@
+{
+  "pluginId": "org.pipepipe.plugins.tedtalks",
+  "name": "TED Talks",
+  "versionCode": 1,
+  "versionName": "0.0.1",
+  "apiVersion": "1.0",
+  "author": "BingoKingo",
+  "entryClass": "org.pipepipe.plugins.tedtalks.TedTalksPlugin",
+  "icon": "icon.png",
+  "theme": {
+    "light": "#E62B1E",
+    "dark": "#B81F14"
+  },
+  "issueUrl": "https://github.com/BingoKingo/PipePipePlugins/issues",
+  "description": "TED Talks, speakers, playlists, topics and search.",
+  "settings": [
+    {
+      "key": "language",
+      "type": "string",
+      "title": "语言",
+      "default": "en"
+    }
+  ]
+}

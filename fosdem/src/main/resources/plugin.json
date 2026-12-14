@@ -1,0 +1,24 @@
+{
+  "pluginId": "org.pipepipe.plugins.fosdem",
+  "name": "FOSDEM",
+  "versionCode": 1,
+  "versionName": "0.0.1",
+  "apiVersion": "1.0",
+  "author": "BingoKingo",
+  "entryClass": "org.pipepipe.plugins.fosdem.FosdemPlugin",
+  "icon": "icon.png",
+  "theme": {
+    "light": "#AA2D88",
+    "dark": "#7E1F66"
+  },
+  "issueUrl": "https://github.com/BingoKingo/PipePipePlugins/issues",
+  "description": "FOSDEM conference talks, editions, speakers and playlists.",
+  "settings": [
+    {
+      "key": "edition_year",
+      "type": "string",
+      "title": "年份（留空为全部）",
+      "default": ""
+    }
+  ]
+}

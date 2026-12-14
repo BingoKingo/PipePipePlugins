@@ -1,0 +1,24 @@
+{
+  "pluginId": "org.pipepipe.plugins.internetarchive",
+  "name": "Internet Archive",
+  "versionCode": 1,
+  "versionName": "0.0.1",
+  "apiVersion": "1.0",
+  "author": "BingoKingo",
+  "entryClass": "org.pipepipe.plugins.internetarchive.InternetArchivePlugin",
+  "icon": "icon.png",
+  "theme": {
+    "light": "#333333",
+    "dark": "#111111"
+  },
+  "settings": [
+    {
+      "key": "sort_order",
+      "type": "string",
+      "title": "排序",
+      "default": "downloads desc"
+    }
+  ],
+  "issueUrl": "https://github.com/BingoKingo/PipePipePlugins/issues",
+  "description": "Internet Archive movies, audio, collections, search and comments."
+}

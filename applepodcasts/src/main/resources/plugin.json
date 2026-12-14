@@ -1,0 +1,30 @@
+{
+  "pluginId": "org.pipepipe.plugins.applepodcasts",
+  "name": "Apple Podcasts",
+  "versionCode": 1,
+  "versionName": "0.0.1",
+  "apiVersion": "1.0",
+  "author": "BingoKingo",
+  "entryClass": "org.pipepipe.plugins.applepodcasts.ApplePodcastsPlugin",
+  "icon": "icon.png",
+  "theme": {
+    "light": "#7D2775",
+    "dark": "#4A154A"
+  },
+  "settings": [
+    {
+      "key": "allow_explicit",
+      "type": "boolean",
+      "title": "允许成人内容",
+      "default": "false"
+    },
+    {
+      "key": "country_code",
+      "type": "string",
+      "title": "国家/地区代码",
+      "default": "us"
+    }
+  ],
+  "issueUrl": "https://github.com/BingoKingo/PipePipePlugins/issues",
+  "description": "Apple Podcasts search, podcasts and episodes."
+}

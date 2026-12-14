@@ -1,0 +1,24 @@
+{
+  "pluginId": "org.pipepipe.plugins.odysee",
+  "name": "Odysee",
+  "versionCode": 1,
+  "versionName": "0.0.1",
+  "apiVersion": "1.0",
+  "author": "BingoKingo",
+  "entryClass": "org.pipepipe.plugins.odysee.OdyseePlugin",
+  "icon": "icon.png",
+  "theme": {
+    "light": "#E4004B",
+    "dark": "#A80038"
+  },
+  "settings": [
+    {
+      "key": "allow_mature_content",
+      "type": "boolean",
+      "title": "允许成人内容",
+      "default": "false"
+    }
+  ],
+  "issueUrl": "https://github.com/BingoKingo/PipePipePlugins/issues",
+  "description": "Odysee videos, audio, channels, playlists and search."
+}

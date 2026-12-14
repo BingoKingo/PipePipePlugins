@@ -1,0 +1,24 @@
+{
+  "pluginId": "org.pipepipe.plugins.redbulltv",
+  "name": "Red Bull TV",
+  "versionCode": 1,
+  "versionName": "0.0.1",
+  "apiVersion": "1.0",
+  "author": "BingoKingo",
+  "entryClass": "org.pipepipe.plugins.redbulltv.RedBullTvPlugin",
+  "icon": "icon.png",
+  "theme": {
+    "light": "#001E50",
+    "dark": "#000F2B"
+  },
+  "settings": [
+    {
+      "key": "locale",
+      "type": "string",
+      "title": "区域语言",
+      "default": "en-INT"
+    }
+  ],
+  "issueUrl": "https://github.com/BingoKingo/PipePipePlugins/issues",
+  "description": "Red Bull TV videos, episodes, shows and channels."
+}

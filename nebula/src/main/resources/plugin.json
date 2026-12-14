@@ -1,0 +1,24 @@
+{
+  "pluginId": "org.pipepipe.plugins.nebula",
+  "name": "Nebula",
+  "versionCode": 1,
+  "versionName": "0.0.1",
+  "apiVersion": "1.0",
+  "author": "BingoKingo",
+  "entryClass": "org.pipepipe.plugins.nebula.NebulaPlugin",
+  "icon": "icon.png",
+  "theme": {
+    "light": "#3B4BD8",
+    "dark": "#27338F"
+  },
+  "settings": [
+    {
+      "key": "include_podcasts",
+      "type": "boolean",
+      "title": "包含播客",
+      "default": "true"
+    }
+  ],
+  "issueUrl": "https://github.com/BingoKingo/PipePipePlugins/issues",
+  "description": "Nebula videos, podcasts, channels and playlists."
+}

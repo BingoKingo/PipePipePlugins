@@ -1,0 +1,17 @@
+{
+  "pluginId": "io.github.bingokingo.streetvoice",
+  "name": "StreetVoice",
+  "versionCode": 1,
+  "versionName": "0.0.1",
+  "apiVersion": "1.0",
+  "author": "BingoKingo",
+  "entryClass": "io.github.bingokingo.streetvoice.StreetVoicePlugin",
+  "icon": "icon.png",
+  "theme": {
+    "light": "#FF595F",
+    "dark": "#D63A46"
+  },
+  "issueUrl": "https://github.com/BingoKingo/PipePipePlugins/issues",
+  "description": "StreetVoice songs, search, channels, playlists and comments.",
+  "settings": []
+}

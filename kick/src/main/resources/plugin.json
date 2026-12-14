@@ -1,0 +1,24 @@
+{
+  "pluginId": "org.pipepipe.plugins.kick",
+  "name": "Kick",
+  "versionCode": 1,
+  "versionName": "0.0.1",
+  "apiVersion": "1.0",
+  "author": "BingoKingo",
+  "entryClass": "org.pipepipe.plugins.kick.KickPlugin",
+  "icon": "icon.png",
+  "theme": {
+    "light": "#00A100",
+    "dark": "#00B248"
+  },
+  "settings": [
+    {
+      "key": "language",
+      "type": "string",
+      "title": "语言",
+      "default": "en"
+    }
+  ],
+  "issueUrl": "https://github.com/BingoKingo/PipePipePlugins/issues",
+  "description": "Kick live streams, VODs, channels and search."
+}

@@ -1,0 +1,17 @@
+{
+  "pluginId": "io.github.bingokingo.rumble",
+  "name": "Rumble",
+  "versionCode": 1,
+  "versionName": "0.0.1",
+  "apiVersion": "1.0",
+  "author": "BingoKingo",
+  "entryClass": "io.github.bingokingo.rumble.RumblePlugin",
+  "icon": "icon.png",
+  "theme": {
+    "light": "#5A9E1B",
+    "dark": "#3F7012"
+  },
+  "settings": [],
+  "issueUrl": "https://github.com/BingoKingo/PipePipePlugins/issues",
+  "description": "Rumble videos, search and channels."
+}

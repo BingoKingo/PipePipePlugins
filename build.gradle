@@ -1,4 +1,7 @@
-def pluginProjects = []
+def pluginProjects = ['streetvoice', 'bitchute', 'rumble', 'applepodcasts', 'crunchyroll',
+                     'redbulltv', 'kick', 'nebula', 'patreon', 'tedtalks', 'curiositystream',
+                     'radiobrowser', 'mixcloud', 'fosdem', 'internetarchive', 'nasaplus',
+                     'odysee']
 
 def localProps = new Properties()
 def localPropsFile = file('local.properties')

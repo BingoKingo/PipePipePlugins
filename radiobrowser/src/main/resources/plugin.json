@@ -1,0 +1,24 @@
+{
+  "pluginId": "org.pipepipe.plugins.radiobrowser",
+  "name": "RadioBrowser",
+  "versionCode": 1,
+  "versionName": "0.0.1",
+  "apiVersion": "1.0",
+  "author": "BingoKingo",
+  "entryClass": "org.pipepipe.plugins.radiobrowser.RadioBrowserPlugin",
+  "icon": "icon.png",
+  "theme": {
+    "light": "#4A90D9",
+    "dark": "#2F6DB3"
+  },
+  "settings": [
+    {
+      "key": "country_code",
+      "type": "string",
+      "title": "国家代码（留空为全部）",
+      "default": ""
+    }
+  ],
+  "issueUrl": "https://github.com/BingoKingo/PipePipePlugins/issues",
+  "description": "Radio Browser stations, countries and search."
+}

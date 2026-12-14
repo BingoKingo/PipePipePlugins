@@ -1,0 +1,28 @@
+{
+  "pluginId": "org.pipepipe.plugins.patreon",
+  "name": "Patreon",
+  "versionCode": 1,
+  "versionName": "0.0.1",
+  "apiVersion": "1.0",
+  "author": "BingoKingo",
+  "entryClass": "org.pipepipe.plugins.patreon.PatreonPlugin",
+  "icon": "icon.png",
+  "theme": {
+    "light": "#FF424D",
+    "dark": "#D92B36"
+  },
+  "login": {
+    "url": "https://www.patreon.com/login",
+    "cookie": "session_id"
+  },
+  "issueUrl": "https://github.com/BingoKingo/PipePipePlugins/issues",
+  "description": "Patreon creators, posts, collections and search.",
+  "settings": [
+    {
+      "key": "include_nsfw",
+      "type": "boolean",
+      "title": "包含成人内容",
+      "default": "true"
+    }
+  ]
+}

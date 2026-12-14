@@ -1,0 +1,24 @@
+{
+  "pluginId": "io.github.bingokingo.bitchute",
+  "name": "BitChute",
+  "versionCode": 1,
+  "versionName": "0.0.1",
+  "apiVersion": "1.0",
+  "author": "BingoKingo",
+  "entryClass": "io.github.bingokingo.bitchute.BitChutePlugin",
+  "icon": "icon.png",
+  "theme": {
+    "light": "#EF4137",
+    "dark": "#C22E26"
+  },
+  "issueUrl": "https://github.com/BingoKingo/PipePipePlugins/issues",
+  "description": "BitChute videos, search and channels.",
+  "settings": [
+    {
+      "key": "allow_nsfw",
+      "type": "boolean",
+      "title": "显示成人内容",
+      "default": "false"
+    }
+  ]
+}

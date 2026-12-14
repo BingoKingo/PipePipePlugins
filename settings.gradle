@@ -2,9 +2,26 @@ plugins {
     id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
 }
 
-rootProject.name = 'PipePipePlugins'
+rootProject.name = "BingoKingo's Plugins"
 
 include 'tools'
+include 'streetvoice'
+include 'bitchute'
+include 'rumble'
+include 'applepodcasts'
+include 'crunchyroll'
+include 'redbulltv'
+include 'kick'
+include 'nebula'
+include 'patreon'
+include 'tedtalks'
+include 'curiositystream'
+include 'radiobrowser'
+include 'mixcloud'
+include 'fosdem'
+include 'internetarchive'
+include 'nasaplus'
+include 'odysee'
 
 def localProps = new Properties()
 def localPropsFile = file('local.properties')
