@@ -126,7 +126,7 @@ public class StreetVoiceService extends StreamingService {
         } catch (final Exception e) {
             throw new ExtractionException(e);
         }
-        list.setDefaultKiosk("熱門類型");
+        list.setDefaultKiosk("Song of the Day");
         return list;
     }
 
@@ -147,6 +147,12 @@ public class StreetVoiceService extends StreamingService {
         public boolean onAcceptUrl(final String url) {
             return url != null && !url.isBlank();
         }
+    }
+
+    @Override
+    public CommentsExtractor getCommentsExtractor(final ListLinkHandler linkHandler)
+            throws ExtractionException {
+        return new StreetVoiceCommentsExtractor(this, linkHandler);
     }
 
     @Override
@@ -171,11 +177,5 @@ public class StreetVoiceService extends StreamingService {
     public StreamExtractor getStreamExtractor(final LinkHandler linkHandler)
             throws ExtractionException {
         return new StreetVoiceStreamExtractor(this, linkHandler);
-    }
-
-    @Override
-    public CommentsExtractor getCommentsExtractor(final ListLinkHandler linkHandler)
-            throws ExtractionException {
-        return new StreetVoiceCommentsExtractor(this, linkHandler);
     }
 }

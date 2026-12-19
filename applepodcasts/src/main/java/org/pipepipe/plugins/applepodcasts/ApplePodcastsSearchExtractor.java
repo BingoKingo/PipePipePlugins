@@ -13,13 +13,15 @@ import org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler;
 import org.schabi.newpipe.extractor.search.SearchExtractor;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public class ApplePodcastsSearchExtractor extends SearchExtractor {
-    private static final int PAGE_SIZE = 25;
+    private static final int FETCH_LIMIT = 100;
 
     public ApplePodcastsSearchExtractor(final StreamingService service,
                                         final SearchQueryHandler queryHandler) {
@@ -34,16 +36,18 @@ public class ApplePodcastsSearchExtractor extends SearchExtractor {
     @Override
     protected InfoItemsPage<InfoItem> getInitialPageInternal()
             throws IOException, ExtractionException {
-        return fetchResults();
+        return fetchOffset(0);
     }
 
     @Nonnull
     @Override
-    protected InfoItemsPage<InfoItem> getPageInternal(@Nonnull final Page page) {
-        return InfoItemsPage.emptyPage();
+    protected InfoItemsPage<InfoItem> getPageInternal(@Nonnull final Page page)
+            throws IOException, ExtractionException {
+        return fetchOffset(parseOffset(page.getId()));
     }
 
-    private InfoItemsPage<InfoItem> fetchResults() throws IOException, ExtractionException {
+    private InfoItemsPage<InfoItem> fetchOffset(final int offset)
+            throws IOException, ExtractionException {
         final String query = getSearchString();
         if (query == null || query.isBlank()) {
             return new InfoItemsPage<>(List.of(), null, List.of());
@@ -51,57 +55,114 @@ public class ApplePodcastsSearchExtractor extends SearchExtractor {
         final String encoded = ApplePodcastsUtils.urlEncode(query.trim());
         final String country = ((ApplePodcastsService) getService())
                 .prefString("country_code", "us");
-        final String countryParam = country.isBlank() ? "" : "&country=" + ApplePodcastsUtils.urlEncode(country);
+        final String countryParam = country.isBlank() ? ""
+                : "&country=" + ApplePodcastsUtils.urlEncode(country);
+        final boolean episodes = ApplePodcastsSearchQueryHandlerFactory.hasName(
+                getLinkHandler().getContentFilters(),
+                ApplePodcastsSearchQueryHandlerFactory.TYPE_EPISODES);
+        final String genreName = ApplePodcastsSearchQueryHandlerFactory.genreName(
+                getLinkHandler().getSortFilter());
+        final boolean latest = ApplePodcastsSearchQueryHandlerFactory.hasName(
+                getLinkHandler().getSortFilter(),
+                ApplePodcastsSearchQueryHandlerFactory.SORT_LATEST);
         final boolean allowExplicit = ((ApplePodcastsService) getService())
                 .prefBoolean("allow_explicit", false);
+        final String entity = episodes ? "podcastEpisode" : "podcast";
+        final String url = ApplePodcastsUtils.ITUNES_URL + "/search?media=podcast&entity="
+                + entity + "&limit=" + FETCH_LIMIT + "&offset=" + offset + "&term=" + encoded
+                + countryParam;
+        final JsonObject response = ApplePodcastsUtils.getJson(getDownloader(), url);
+        final JsonArray results = response.getArray("results");
+        int fetched = 0;
         final List<InfoItem> items = new ArrayList<>();
-
-
-        final JsonObject podcastsResponse = ApplePodcastsUtils.getJson(getDownloader(),
-                ApplePodcastsUtils.ITUNES_URL + "/search?media=podcast&entity=podcast&limit="
-                        + PAGE_SIZE + "&term=" + encoded + countryParam);
-        final JsonArray podcasts = podcastsResponse.getArray("results");
-        if (podcasts != null) {
-            for (final Object result : podcasts) {
-                if (!(result instanceof JsonObject)) {
+        if (results != null) {
+            fetched = results.size();
+            final List<JsonObject> objects = new ArrayList<>();
+            for (final Object result : results) {
+                if (result instanceof JsonObject) {
+                    objects.add((JsonObject) result);
+                }
+            }
+            if (latest) {
+                objects.sort(Comparator.comparing(
+                        (final JsonObject obj) -> ApplePodcastsUtils.stringOrEmpty(obj,
+                                "releaseDate")).reversed());
+            }
+            for (final JsonObject object : objects) {
+                if (!matchesGenre(object, genreName)) {
                     continue;
                 }
-                final JsonObject podcast = (JsonObject) result;
-                final ChannelInfoItem channel = buildChannelInfoItem(podcast, getServiceId());
-                if (channel != null) {
-                    items.add(channel);
+                if (episodes) {
+                    if (!allowExplicit && "explicit".equalsIgnoreCase(
+                            ApplePodcastsUtils.stringOrEmpty(object, "contentAdvisoryRating"))) {
+                        continue;
+                    }
+                    try {
+                        items.add(ApplePodcastsChannelExtractor.toStreamInfoItem(
+                                object, getServiceId(), null));
+                    } catch (final org.schabi.newpipe.extractor.exceptions.ParsingException e) {
+                        // Skip invalid episode entries.
+                    }
+                } else {
+                    final ChannelInfoItem channel = buildChannelInfoItem(object, getServiceId());
+                    if (channel != null) {
+                        items.add(channel);
+                    }
                 }
             }
         }
-
-
-        final JsonObject episodesResponse = ApplePodcastsUtils.getJson(getDownloader(),
-                ApplePodcastsUtils.ITUNES_URL + "/search?media=podcast&entity=podcastEpisode&limit="
-                        + PAGE_SIZE + "&term=" + encoded + countryParam);
-        final JsonArray episodes = episodesResponse.getArray("results");
-        if (episodes != null) {
-            for (final Object result : episodes) {
-                if (!(result instanceof JsonObject)) {
-                    continue;
-                }
-                final JsonObject episode = (JsonObject) result;
-                if (!allowExplicit && "explicit".equalsIgnoreCase(
-                        ApplePodcastsUtils.stringOrEmpty(episode, "contentAdvisoryRating"))) {
-                    continue;
-                }
-                try {
-                    items.add(ApplePodcastsChannelExtractor.toStreamInfoItem(
-                            episode, getServiceId(), null));
-                } catch (final org.schabi.newpipe.extractor.exceptions.ParsingException e) {
-
-                }
-            }
+        Page nextPage = null;
+        if (fetched >= FETCH_LIMIT) {
+            final int nextOffset = offset + FETCH_LIMIT;
+            final String nextUrl = ApplePodcastsUtils.ITUNES_URL
+                    + "/search?media=podcast&entity=" + entity + "&limit=" + FETCH_LIMIT
+                    + "&offset=" + nextOffset + "&term=" + encoded + countryParam;
+            nextPage = new Page(nextUrl, String.valueOf(nextOffset));
         }
-
-        return new InfoItemsPage<>(items, null, List.of());
+        final int filteredCount = Math.max(0, fetched - items.size());
+        return new InfoItemsPage<>(items, nextPage, List.of(), filteredCount);
     }
 
-    private static ChannelInfoItem buildChannelInfoItem(final JsonObject podcast, final int serviceId) {
+    private static boolean matchesGenre(@Nonnull final JsonObject object,
+                                        @Nullable final String genreName) {
+        if (genreName == null || genreName.isEmpty()) {
+            return true;
+        }
+        if (genreName.equalsIgnoreCase(
+                ApplePodcastsUtils.stringOrEmpty(object, "primaryGenreName"))) {
+            return true;
+        }
+        final Object genres = object.get("genres");
+        if (genres instanceof JsonArray) {
+            for (final Object value : (JsonArray) genres) {
+                if (value instanceof JsonObject) {
+                    final String name = ApplePodcastsUtils.stringOrEmpty(
+                            (JsonObject) value, "name");
+                    if (genreName.equalsIgnoreCase(name)) {
+                        return true;
+                    }
+                } else if (value instanceof String) {
+                    if (genreName.equalsIgnoreCase(((String) value).trim())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static int parseOffset(@Nullable final String value) {
+        if (value == null || value.isBlank()) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(value.trim()));
+        } catch (final NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    static ChannelInfoItem buildChannelInfoItem(final JsonObject podcast, final int serviceId) {
         final long collectionId = ApplePodcastsUtils.longOrDefault(podcast, "collectionId",
                 ApplePodcastsUtils.longOrDefault(podcast, "trackId", -1));
         if (collectionId <= 0) {
@@ -117,17 +178,10 @@ public class ApplePodcastsSearchExtractor extends SearchExtractor {
         final ChannelInfoItem item = new ChannelInfoItem(serviceId,
                 ApplePodcastsUtils.channelUrl(String.valueOf(collectionId)),
                 name.isEmpty() ? String.valueOf(collectionId) : name);
-        final String artwork = ApplePodcastsUtils.firstArtwork(podcast);
-        if (!artwork.isEmpty()) {
-            item.setThumbnailUrl(artwork);
-        }
-        item.setDescription(ApplePodcastsUtils.stringOrEmpty(podcast, "artistName"));
-        item.setUploaderId(String.valueOf(collectionId));
+        item.setThumbnailUrl(ApplePodcastsUtils.firstArtwork(podcast));
         final String artist = ApplePodcastsUtils.stringOrEmpty(podcast, "artistName");
-
-        if (!artist.isEmpty()) {
-            item.setDescription(artist);
-        }
+        item.setDescription(artist);
+        item.setUploaderId(String.valueOf(collectionId));
         return item;
     }
 }

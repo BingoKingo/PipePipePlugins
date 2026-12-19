@@ -3,9 +3,11 @@ package org.pipepipe.plugins.applepodcasts;
 import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
 
+import org.schabi.newpipe.extractor.InfoItem;
 import org.schabi.newpipe.extractor.Page;
 import org.schabi.newpipe.extractor.StreamingService;
 import org.schabi.newpipe.extractor.channel.ChannelExtractor;
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem;
 import org.schabi.newpipe.extractor.downloader.Downloader;
 import org.schabi.newpipe.extractor.exceptions.ExtractionException;
 import org.schabi.newpipe.extractor.exceptions.ParsingException;
@@ -23,19 +25,59 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class ApplePodcastsChannelExtractor extends ChannelExtractor {
+    private static final int PAGE_SIZE = 25;
+
     @Nullable
     private JsonObject podcast;
     @Nullable
     private JsonArray episodes;
+    private final boolean genre;
+    private final int genreId;
+    @Nullable
+    private JsonArray genreResults;
+    private String firstGenreArtwork = "";
 
     public ApplePodcastsChannelExtractor(final StreamingService service,
                                          final ListLinkHandler linkHandler) {
         super(service, linkHandler);
+        String rawId = "";
+        try {
+            rawId = getId();
+        } catch (final ParsingException ignored) {
+            rawId = "";
+        }
+        genre = rawId != null && rawId.startsWith("genre/");
+        int parsedGenreId = 0;
+        if (genre) {
+            try {
+                parsedGenreId = Integer.parseInt(rawId.substring("genre/".length()));
+            } catch (final NumberFormatException ignored) {
+                parsedGenreId = 0;
+            }
+        }
+        genreId = parsedGenreId;
     }
 
     @Override
     public void onFetchPage(@Nonnull final Downloader downloader)
             throws IOException, ExtractionException {
+        if (genre) {
+            final String term = ApplePodcastsUtils.genreName(genreId);
+            final String country = ((ApplePodcastsService) getService())
+                    .prefString("country_code", "us");
+            final String countryParam = country.isBlank() ? ""
+                    : "&country=" + ApplePodcastsUtils.urlEncode(country);
+            final JsonObject response = ApplePodcastsUtils.getJson(downloader,
+                    ApplePodcastsUtils.ITUNES_URL + "/search?media=podcast&entity=podcast&limit=100"
+                            + "&term=" + ApplePodcastsUtils.urlEncode(term) + countryParam);
+            genreResults = response.getArray("results");
+            if (genreResults != null && !genreResults.isEmpty()
+                    && genreResults.get(0) instanceof JsonObject) {
+                firstGenreArtwork = ApplePodcastsUtils.firstArtwork(
+                        (JsonObject) genreResults.get(0));
+            }
+            return;
+        }
         final String id = getId();
         final JsonObject response = ApplePodcastsUtils.getJson(downloader,
                 ApplePodcastsUtils.ITUNES_URL + "/lookup?id=" + id
@@ -85,6 +127,9 @@ public class ApplePodcastsChannelExtractor extends ChannelExtractor {
     @Nonnull
     @Override
     public String getName() throws ParsingException {
+        if (genre) {
+            return ApplePodcastsUtils.genreName(genreId);
+        }
         final String name = ApplePodcastsUtils.stringOrEmpty(podcast, "collectionName");
         if (!name.isEmpty()) {
             return name;
@@ -96,13 +141,19 @@ public class ApplePodcastsChannelExtractor extends ChannelExtractor {
     @Nonnull
     @Override
     public String getAvatarUrl() {
+        if (genre) {
+            return firstGenreArtwork;
+        }
         return ApplePodcastsUtils.firstArtwork(podcast);
     }
 
     @Nonnull
     @Override
     public String getBannerUrl() {
-        return "";
+        if (genre) {
+            return firstGenreArtwork;
+        }
+        return ApplePodcastsUtils.firstArtwork(podcast);
     }
 
     @Override
@@ -128,25 +179,90 @@ public class ApplePodcastsChannelExtractor extends ChannelExtractor {
     @Nonnull
     @Override
     public InfoItemsPage<StreamInfoItem> getInitialPage() {
-        final List<StreamInfoItem> items = new ArrayList<>();
+        if (genre) {
+            return genreSlicePage(0);
+        }
+        return slicePage(0);
+    }
+
+    @Nonnull
+    @Override
+    public InfoItemsPage<StreamInfoItem> getPage(@Nonnull final Page page) {
+        if (genre) {
+            return genreSlicePage(parseOffset(page.getId()));
+        }
+        return slicePage(parseOffset(page.getId()));
+    }
+
+    @SuppressWarnings("unchecked")
+    private InfoItemsPage<StreamInfoItem> genreSlicePage(final int offset) {
+        final List<ChannelInfoItem> all = new ArrayList<>();
+        if (genreResults != null) {
+            for (final Object result : genreResults) {
+                if (result instanceof JsonObject) {
+                    final ChannelInfoItem item = ApplePodcastsSearchExtractor
+                            .buildChannelInfoItem((JsonObject) result, getServiceId());
+                    if (item != null) {
+                        all.add(item);
+                    }
+                }
+            }
+        }
+        final int start = Math.min(Math.max(0, offset), all.size());
+        final int end = Math.min(all.size(), start + PAGE_SIZE);
+        final List<InfoItem> items = new ArrayList<>(all.subList(start, end));
+        Page nextPage = null;
+        if (end < all.size()) {
+            String url = ApplePodcastsUtils.genreUrl(genreId);
+            try {
+                url = getUrl();
+            } catch (final ParsingException ignored) {
+                url = ApplePodcastsUtils.genreUrl(genreId);
+            }
+            nextPage = new Page(url, String.valueOf(end));
+        }
+        return (InfoItemsPage<StreamInfoItem>) (InfoItemsPage<?>) new InfoItemsPage<>(
+                items, nextPage, List.of());
+    }
+
+    private InfoItemsPage<StreamInfoItem> slicePage(final int offset) {
+        final List<StreamInfoItem> all = new ArrayList<>();
         if (episodes != null) {
             for (final Object result : episodes) {
                 if (result instanceof JsonObject) {
                     try {
-                        items.add(toStreamInfoItem((JsonObject) result, getServiceId(), podcast));
+                        all.add(toStreamInfoItem((JsonObject) result, getServiceId(), podcast));
                     } catch (final ParsingException e) {
 
                     }
                 }
             }
         }
-        return new InfoItemsPage<>(items, null, List.of());
+        final int start = Math.min(Math.max(0, offset), all.size());
+        final int end = Math.min(all.size(), start + PAGE_SIZE);
+        final List<StreamInfoItem> items = new ArrayList<>(all.subList(start, end));
+        Page nextPage = null;
+        if (end < all.size()) {
+            String url = ApplePodcastsUtils.BASE_URL + "/";
+            try {
+                url = getUrl();
+            } catch (final ParsingException ignored) {
+                url = ApplePodcastsUtils.BASE_URL + "/";
+            }
+            nextPage = new Page(url, String.valueOf(end));
+        }
+        return new InfoItemsPage<>(items, nextPage, List.of());
     }
 
-    @Nonnull
-    @Override
-    public InfoItemsPage<StreamInfoItem> getPage(@Nonnull final Page page) {
-        return InfoItemsPage.emptyPage();
+    private static int parseOffset(@Nullable final String value) {
+        if (value == null || value.isBlank()) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(value.trim()));
+        } catch (final NumberFormatException e) {
+            return 0;
+        }
     }
 
     static StreamInfoItem toStreamInfoItem(final JsonObject episode, final int serviceId,
@@ -183,9 +299,7 @@ public class ApplePodcastsChannelExtractor extends ChannelExtractor {
         if (artwork.isEmpty()) {
             artwork = ApplePodcastsUtils.firstArtwork(podcast);
         }
-        if (!artwork.isEmpty()) {
-            item.setThumbnailUrl(artwork);
-        }
+        item.setThumbnailUrl(artwork);
 
         String uploader = ApplePodcastsUtils.stringOrEmpty(episode, "artistName");
         if (uploader.isEmpty()) {

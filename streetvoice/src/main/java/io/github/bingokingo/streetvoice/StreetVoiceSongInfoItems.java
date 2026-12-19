@@ -6,18 +6,25 @@ import org.schabi.newpipe.extractor.stream.StreamInfoItem;
 import org.schabi.newpipe.extractor.stream.StreamType;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 final class StreetVoiceSongInfoItems {
     private StreetVoiceSongInfoItems() {
     }
 
-    @Nonnull
+    @Nullable
     static StreamInfoItem fromJson(@Nonnull final JsonObject song, final int serviceId) {
+        final String url = StreetVoiceUtils.canonicalSongUrl(song);
+        final String name = StreetVoiceUtils.stringOrEmpty(song, "name").trim();
+        if (url.isEmpty() || name.isEmpty()) {
+            return null;
+        }
         final StreamInfoItem item = new StreamInfoItem(
                 serviceId,
-                StreetVoiceUtils.canonicalSongUrl(song),
-                StreetVoiceUtils.stringOrEmpty(song, "name").trim(),
+                url,
+                name,
                 StreamType.AUDIO_STREAM);
+        item.setThumbnailUrl(StreetVoiceUtils.stringOrEmpty(song, "image").trim());
         item.setDuration(StreetVoiceUtils.longOrDefault(song, "length", -1L));
         item.setUploaderName(StreetVoiceUtils.uploaderName(song));
         item.setUploaderUrl(StreetVoiceUtils.uploaderUrl(song));

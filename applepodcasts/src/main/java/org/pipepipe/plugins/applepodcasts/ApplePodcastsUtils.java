@@ -33,6 +33,50 @@ final class ApplePodcastsUtils {
     private ApplePodcastsUtils() {
     }
 
+    static final class Genre {
+        final int id;
+        final String name;
+
+        private Genre(final int id, final String name) {
+            this.id = id;
+            this.name = name;
+        }
+    }
+
+    static final List<Genre> GENRES = List.of(
+            new Genre(1301, "Arts"),
+            new Genre(1321, "Business"),
+            new Genre(1303, "Comedy"),
+            new Genre(1304, "Education"),
+            new Genre(1333, "Fiction"),
+            new Genre(1335, "Government & Organizations"),
+            new Genre(1307, "Health & Fitness"),
+            new Genre(1334, "History"),
+            new Genre(1305, "Kids & Family"),
+            new Genre(1502, "Leisure"),
+            new Genre(1310, "Music"),
+            new Genre(1489, "News"),
+            new Genre(1314, "Religion & Spirituality"),
+            new Genre(1533, "Science"),
+            new Genre(1309, "Society & Culture"),
+            new Genre(1545, "Sports"),
+            new Genre(1318, "Technology"),
+            new Genre(1488, "True Crime"),
+            new Genre(1306, "TV & Film"));
+
+    static String genreName(final int id) {
+        for (final Genre genre : GENRES) {
+            if (genre.id == id) {
+                return genre.name;
+            }
+        }
+        return "All Genres";
+    }
+
+    static String genreUrl(final int id) {
+        return BASE_URL + "/music/genre/" + id + "/";
+    }
+
     static String stringOrEmpty(@Nullable final JsonObject object, final String key) {
         if (object == null) {
             return "";

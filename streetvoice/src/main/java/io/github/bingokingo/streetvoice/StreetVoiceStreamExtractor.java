@@ -1,5 +1,6 @@
 package io.github.bingokingo.streetvoice;
 
+import com.grack.nanojson.JsonArray;
 import com.grack.nanojson.JsonObject;
 
 import org.schabi.newpipe.extractor.MediaFormat;
@@ -15,7 +16,12 @@ import org.schabi.newpipe.extractor.localization.DateWrapper;
 import org.schabi.newpipe.extractor.stream.AudioStream;
 import org.schabi.newpipe.extractor.stream.DeliveryMethod;
 import org.schabi.newpipe.extractor.stream.Description;
+import org.schabi.newpipe.extractor.InfoItem;
+import org.schabi.newpipe.extractor.InfoItemsCollector;
 import org.schabi.newpipe.extractor.stream.StreamExtractor;
+import org.schabi.newpipe.extractor.stream.StreamInfoItem;
+import org.schabi.newpipe.extractor.stream.StreamInfoItemExtractor;
+import org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector;
 import org.schabi.newpipe.extractor.stream.StreamType;
 import org.schabi.newpipe.extractor.stream.VideoStream;
 import org.schabi.newpipe.extractor.utils.JsonUtils;
@@ -36,7 +42,8 @@ public class StreetVoiceStreamExtractor extends StreamExtractor {
     private static final Pattern BITRATE_PATTERN = Pattern.compile("\\.mp3\\.(\\d+)k");
     private static final String SONG_FIELDS =
             "album,comments_count,created_at,description,id,image,intro,length,likes_count,"
-                    + "name,nickname,plays_count,profile,publish_at,share_count,synopsis,user,username";
+                    + "lyrics,name,nickname,plays_count,profile,publish_at,"
+                    + "share_count,synopsis,user,username";
 
     private JsonObject song = new JsonObject();
     private List<AudioStream> audioStreams = List.of();
@@ -104,10 +111,21 @@ public class StreetVoiceStreamExtractor extends StreamExtractor {
                 StreetVoiceUtils.stringOrEmpty(song, "synopsis"),
                 StreetVoiceUtils.stringOrEmpty(song, "description"),
                 StreetVoiceUtils.stringOrEmpty(song, "intro")).trim();
-        if (synopsis.isEmpty()) {
+        final String lyricsText = StreetVoiceUtils.stringOrEmpty(song, "lyrics").trim();
+        final StringBuilder builder = new StringBuilder();
+        if (!synopsis.isEmpty()) {
+            builder.append(synopsis);
+        }
+        if (!lyricsText.isEmpty()) {
+            if (builder.length() > 0) {
+                builder.append("\n\n");
+            }
+            builder.append("歌詞\n").append(lyricsText);
+        }
+        if (builder.length() == 0) {
             return Description.EMPTY_DESCRIPTION;
         }
-        return new Description(synopsis, Description.PLAIN_TEXT);
+        return new Description(builder.toString(), Description.PLAIN_TEXT);
     }
 
     private static String firstNonEmpty(final String... values) {
@@ -196,13 +214,171 @@ public class StreetVoiceStreamExtractor extends StreamExtractor {
     }
 
     @Override
-    public boolean isSupportBulletComments() {
-        return false;
+    public boolean isSupportRelatedItems() {
+        return true;
     }
 
     @Override
-    public boolean isSupportRelatedItems() {
-        return false;
+    public InfoItemsCollector<? extends InfoItem, ? extends org.schabi.newpipe.extractor.InfoItemExtractor>
+    getRelatedItems() {
+        try {
+            final String songId = getId();
+            final String radioUrl = StreetVoiceUtils.BASE_URL
+                    + "/api/v5/radio_song_ids/?song_id="
+                    + StreetVoiceUtils.encodeQuery(songId);
+            final Response radioResponse = getDownloader().get(radioUrl, Map.of(),
+                    getExtractorLocalization());
+            if (radioResponse == null || !isSuccessful(radioResponse.responseCode())) {
+                return null;
+            }
+            final JsonObject radioBody = JsonUtils.toJsonObject(radioResponse.responseBody());
+            final JsonArray songIds = radioBody.getArray("song_ids");
+            if (songIds == null || songIds.isEmpty()) {
+                return null;
+            }
+            final List<String> nextIds = new ArrayList<>();
+            for (final Object value : songIds) {
+                if (nextIds.size() >= 10) {
+                    break;
+                }
+                if (value instanceof Number && ((Number) value).longValue() > 0) {
+                    nextIds.add(String.valueOf(((Number) value).longValue()));
+                } else if (value instanceof String && !((String) value).trim().isEmpty()) {
+                    nextIds.add(((String) value).trim());
+                }
+            }
+            if (nextIds.isEmpty()) {
+                return null;
+            }
+            final String listUrl = StreetVoiceUtils.BASE_URL + "/api/v5/song/?offset=0&song_ids="
+                    + StreetVoiceUtils.encodeQuery(String.join(",", nextIds))
+                    + "&limit=" + nextIds.size();
+            final Response listResponse = getDownloader().get(listUrl, Map.of(),
+                    getExtractorLocalization());
+            if (listResponse == null || !isSuccessful(listResponse.responseCode())) {
+                return null;
+            }
+            final JsonObject listBody = JsonUtils.toJsonObject(listResponse.responseBody());
+            final JsonArray results = listBody.getArray("results");
+            if (results == null) {
+                return null;
+            }
+            final java.util.Map<String, JsonObject> byId = new java.util.HashMap<>();
+            for (final Object value : results) {
+                if (value instanceof JsonObject) {
+                    final JsonObject songObj = (JsonObject) value;
+                    byId.put(String.valueOf(StreetVoiceUtils.longOrDefault(songObj, "id", -1L)),
+                            songObj);
+                }
+            }
+            final StreamInfoItemsCollector collector = new StreamInfoItemsCollector(getServiceId());
+            for (final String nextId : nextIds) {
+                final JsonObject songObj = byId.get(nextId);
+                if (songObj == null) {
+                    continue;
+                }
+                final StreamInfoItem item = StreetVoiceSongInfoItems.fromJson(songObj,
+                        getServiceId());
+                if (item != null) {
+                    collector.commit(new SongInfoItemExtractor(item));
+                }
+            }
+            return collector;
+        } catch (final Exception ignored) {
+            return null;
+        }
+    }
+
+    private static final class SongInfoItemExtractor implements StreamInfoItemExtractor {
+        private final StreamInfoItem item;
+
+        private SongInfoItemExtractor(final StreamInfoItem item) {
+            this.item = item;
+        }
+
+        @Override
+        public String getName() {
+            return item.getName();
+        }
+
+        @Override
+        public String getUrl() {
+            return item.getUrl();
+        }
+
+        @Override
+        public String getThumbnailUrl() {
+            final String thumb = item.getThumbnailUrl();
+            return thumb == null ? "" : thumb;
+        }
+
+        @Override
+        public StreamType getStreamType() {
+            return item.getStreamType();
+        }
+
+        @Override
+        public long getDuration() {
+            return item.getDuration();
+        }
+
+        @Override
+        public long getViewCount() {
+            return item.getViewCount();
+        }
+
+        @Nonnull
+        @Override
+        public String getUploaderName() {
+            final String name = item.getUploaderName();
+            return name == null ? "" : name;
+        }
+
+        @Nullable
+        @Override
+        public String getUploaderId() {
+            return item.getUploaderId();
+        }
+
+        @Override
+        public String getUploaderUrl() {
+            final String url = item.getUploaderUrl();
+            return url == null ? "" : url;
+        }
+
+        @Nullable
+        @Override
+        public String getUploaderAvatarUrl() {
+            return item.getUploaderAvatarUrl();
+        }
+
+        @Override
+        public boolean isUploaderVerified() {
+            return item.isUploaderVerified();
+        }
+
+        @Nullable
+        @Override
+        public String getTextualUploadDate() {
+            return item.getTextualUploadDate();
+        }
+
+        @Nullable
+        @Override
+        public DateWrapper getUploadDate() {
+            return item.getUploadDate();
+        }
+
+        @Nullable
+        @Override
+        public String getShortDescription() {
+            return item.getShortDescription();
+        }
+
+        @Override
+        public boolean isRoundPlayStream() {
+            return item.isRoundPlayStream();
+        }
     }
 
     private void addStream(@Nonnull final Downloader downloader,

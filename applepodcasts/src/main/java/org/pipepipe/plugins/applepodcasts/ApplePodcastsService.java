@@ -3,6 +3,7 @@ package org.pipepipe.plugins.applepodcasts;
 import org.schabi.newpipe.extractor.StreamingService;
 import org.schabi.newpipe.extractor.plugin.PluginPreferences;
 import org.schabi.newpipe.extractor.channel.ChannelExtractor;
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem;
 import org.schabi.newpipe.extractor.channel.ChannelTabExtractor;
 import org.schabi.newpipe.extractor.comments.CommentsExtractor;
 import org.schabi.newpipe.extractor.exceptions.ExtractionException;
@@ -14,6 +15,7 @@ import org.schabi.newpipe.extractor.linkhandler.ListLinkHandlerFactory;
 import org.schabi.newpipe.extractor.search.filter.FilterItem;
 import org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler;
 import org.schabi.newpipe.extractor.linkhandler.SearchQueryHandlerFactory;
+import org.schabi.newpipe.extractor.search.filter.Filter;
 import org.schabi.newpipe.extractor.playlist.PlaylistExtractor;
 import org.schabi.newpipe.extractor.search.SearchExtractor;
 import org.schabi.newpipe.extractor.stream.StreamExtractor;
@@ -189,10 +191,8 @@ public class ApplePodcastsService extends StreamingService {
         }
     }
 
-    private static final class TrendingKioskExtractor extends KioskExtractor<StreamInfoItem> {
-        static final List<String> KIOSK_IDS = List.of("Trending", "Featured");
-        private static final Map<String, String> QUERIES = Map.of("Trending", "popular", "Featured", "podcast");
-        private static final Map<String, String> NAMES = Map.of("Trending", "Trending", "Featured", "Featured");
+    private static final class TrendingKioskExtractor extends KioskExtractor<InfoItem> {
+        static final List<String> KIOSK_IDS = List.of("Trending", "New & hot");
 
         TrendingKioskExtractor(final StreamingService service, final ListLinkHandler linkHandler,
                                final String kioskId) {
@@ -205,28 +205,88 @@ public class ApplePodcastsService extends StreamingService {
 
         @Override
         public String getName() {
-            return NAMES.getOrDefault(getId(), "Trending");
+            return getId();
         }
 
         @Override
-        public InfoItemsPage<StreamInfoItem> getInitialPage()
+        public InfoItemsPage<InfoItem> getInitialPage()
                 throws IOException, ExtractionException {
-            final String query = QUERIES.getOrDefault(getId(), "popular");
-            final SearchExtractor search = getService().getSearchExtractor(
-                    getService().getSearchQHFactory().fromQuery(query));
-            search.fetchPage();
-            final List<StreamInfoItem> items = new ArrayList<>();
-            for (final InfoItem item : search.getInitialPage().getItems()) {
-                if (item instanceof StreamInfoItem) {
-                    items.add((StreamInfoItem) item);
+            if ("New & hot".equals(getId())) {
+                return episodesPage(null);
+            }
+            return trendingPage();
+        }
+
+        @Override
+        public InfoItemsPage<InfoItem> getPage(final Page page)
+                throws IOException, ExtractionException {
+            if ("New & hot".equals(getId())) {
+                return episodesPage(page);
+            }
+            return trendingPage();
+        }
+
+        private InfoItemsPage<InfoItem> trendingPage()
+                throws IOException, ExtractionException {
+            final String country = ((ApplePodcastsService) getService())
+                    .prefString("country_code", "us").toLowerCase(java.util.Locale.ROOT);
+            final String storefront = country.isBlank() ? "us" : country;
+            final String url = "https://rss.applemarketingtools.com/api/v2/" + storefront
+                    + "/podcasts/top/100/podcasts.json";
+            final JsonObject feedResponse = ApplePodcastsUtils.getJson(getDownloader(), url);
+            final JsonObject feed = ApplePodcastsUtils.objectOrNull(feedResponse, "feed");
+            final JsonArray results = feed == null ? null : feed.getArray("results");
+            final List<InfoItem> items = new ArrayList<>();
+            if (results != null) {
+                for (final Object result : results) {
+                    if (!(result instanceof JsonObject)) {
+                        continue;
+                    }
+                    final JsonObject podcast = (JsonObject) result;
+                    final String id = ApplePodcastsUtils.stringOrEmpty(podcast, "id");
+                    final String name = ApplePodcastsUtils.stringOrEmpty(podcast, "name");
+                    if (id.isEmpty() || name.isEmpty()) {
+                        continue;
+                    }
+                    final ChannelInfoItem item = new ChannelInfoItem(getServiceId(),
+                            ApplePodcastsUtils.channelUrl(id), name);
+                    final String artwork = ApplePodcastsUtils.upgradeArtwork(
+                            ApplePodcastsUtils.stringOrEmpty(podcast, "artworkUrl100"));
+                    if (!artwork.isEmpty()) {
+                        item.setThumbnailUrl(artwork);
+                    }
+                    item.setDescription(ApplePodcastsUtils.stringOrEmpty(podcast, "artistName"));
+                    item.setUploaderId(id);
+                    items.add(item);
                 }
+            }
+            for (final ApplePodcastsUtils.Genre genre : ApplePodcastsUtils.GENRES) {
+                final ChannelInfoItem container = new ChannelInfoItem(getServiceId(),
+                        ApplePodcastsUtils.genreUrl(genre.id), genre.name);
+                container.setDescription(genre.name);
+                items.add(container);
             }
             return new InfoItemsPage<>(items, null, List.of());
         }
 
-        @Override
-        public InfoItemsPage<StreamInfoItem> getPage(final Page page) {
-            return InfoItemsPage.emptyPage();
+        private InfoItemsPage<InfoItem> episodesPage(final Page page)
+                throws IOException, ExtractionException {
+            final SearchExtractor search = getService().getSearchExtractor(
+                    getService().getSearchQHFactory().fromQuery("podcast",
+                            List.of(new FilterItem(Filter.ITEM_IDENTIFIER_UNKNOWN,
+                                    ApplePodcastsSearchQueryHandlerFactory.TYPE_EPISODES)),
+                            List.of(new FilterItem(Filter.ITEM_IDENTIFIER_UNKNOWN,
+                                    ApplePodcastsSearchQueryHandlerFactory.SORT_LATEST))));
+            search.fetchPage();
+            final InfoItemsPage<InfoItem> searchPage = page == null
+                    ? search.getInitialPage() : search.getPage(page);
+            final List<InfoItem> items = new ArrayList<>();
+            for (final InfoItem item : searchPage.getItems()) {
+                if (item instanceof StreamInfoItem) {
+                    items.add(item);
+                }
+            }
+            return new InfoItemsPage<>(items, searchPage.getNextPage(), searchPage.getErrors());
         }
     }
 
